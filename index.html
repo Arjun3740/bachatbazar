@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bachat Bazar, Bhiwadi</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#fffdf7;--card:#fff;--ink:#22201c;--line:#e4dccb;--red:#8a1538;--sun:#ffb000;--green:#0f6b46}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#181614;--card:#24211d;--ink:#f3eee3;--line:#433d33}}
+*{box-sizing:border-box}body{margin:0;font-family:'Baloo 2',system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--red);color:#fff;border-bottom:8px solid var(--sun);padding:12px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+header h1{margin:0;font-size:2rem;line-height:1;color:var(--sun)}header div{flex:1;min-width:220px}
+#logo{width:68px;height:68px;border-radius:50%;object-fit:cover;background:var(--sun)}
+button,.btn{font:inherit;font-weight:600;border:0;border-radius:6px;padding:6px 12px;background:var(--green);color:#fff;cursor:pointer;text-decoration:none}
+nav{display:flex;flex-wrap:wrap;gap:6px}nav button{background:var(--sun);color:#22201c}
+main{max-width:1000px;margin:auto;padding:16px}
+.free{text-align:center;background:var(--green);color:#fff;padding:6px;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
+.offer{border:2px dashed var(--sun)}
+.pic{height:150px;display:grid;place-items:center;font-size:4rem;background:#fff4d6;border-radius:6px;overflow:hidden}
+.pic img{width:100%;height:100%;object-fit:contain}
+.off{color:var(--green);font-weight:800}.price{font-size:1.5rem;font-weight:800}
+input,textarea{font:inherit;width:100%;padding:6px;margin:3px 0;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px}
+input[type=checkbox]{width:auto}
+dialog{width:min(760px,95vw);background:var(--bg);color:var(--ink);border:3px solid var(--sun);border-radius:12px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}td,th{border:1px solid var(--line);padding:5px;text-align:left}
+.wa{position:fixed;right:16px;bottom:16px;background:#0b7a3b;border-radius:30px;padding:10px 18px}
+footer{text-align:center;padding:20px 16px 80px}
+</style></head><body>
+<header>
+<img id="logo" alt="Bachat Bazar logo">
+<div><h1>Bachat Bazar</h1>Bachat har din, Bhiwadi</div>
+<nav><button onclick="openProfile()">👤 My profile</button><button onclick="openCart()">🛒 Cart (<span id="count">0</span>)</button><button onclick="compare()">⚖️ Compare</button><button onclick="openOwner()">🔑 Owner</button></nav>
+</header>
+<div class="free">🚚 Free home delivery up to 10 km</div>
+<main>
+<section id="offerSec"><h2>Today’s offers</h2><div class="grid" id="offers"></div></section>
+<h2>Our items</h2><input id="search" placeholder="Search items" oninput="render()">
+<div class="grid" id="products"></div>
+</main>
+<footer>📍 CB03 Aravali Vihar, Bhagat Singh Marg, Bhiwadi, Khairtal-Tijara, Rajasthan 301019<br>📞 WhatsApp 7073222340</footer>
+<a class="btn wa" href="https://wa.me/917073222340" target="_blank" rel="noopener">💬 WhatsApp us</a>
+<dialog id="box"><div id="body"></div><p><button onclick="box.close()">Close</button></p></dialog>
+
+<script type="application/json" id="data">{"logo":"","offers":[{"t":"New Year saver","d":"Extra savings on atta and oil. Ask us on WhatsApp.","till":"2027-01-05","img":""}],"products":[
+{"n":"Basmati Rice 5 kg","e":"🍚","mrp":650,"price":549,"img":""},
+{"n":"Toor Dal 1 kg","e":"🫘","mrp":190,"price":165,"img":""},
+{"n":"Sunflower Oil 1 L","e":"🌻","mrp":175,"price":149,"img":""},
+{"n":"Wheat Atta 10 kg","e":"🌾","mrp":520,"price":465,"img":""},
+{"n":"Tea 500 g","e":"🍵","mrp":310,"price":275,"img":""},
+{"n":"Detergent 1 kg","e":"🧺","mrp":140,"price":119,"img":""}]}</script>
+<script>
+const SOURCE='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
+// SETTINGS: edit these
+const PIN='1234';
+const SHOP=null;          // from Google Maps, e.g. [28.12345, 76.12345]
+const SHEET_URL='';       // Google Apps Script web app link
+const $=id=>document.getElementById(id), box=$('box');
+const D=JSON.parse($('data').textContent);
+const load=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))||f}catch{return f}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let cart=load('cart',{}),users=load('users',[]),me=load('me',null),picked=new Set(),loc=null;
+const off=p=>p.mrp>p.price?Math.round((1-p.price/p.mrp)*100):0;
+const pic=(img,e)=>`<div class="pic">${img?`<img src="${esc(img)}" alt="">`:e}</div>`;
+const live=()=>D.offers.filter(o=>!o.till||o.till>=new Date().toLocaleDateString('en-CA'));
+const offerCard=o=>`<div class="card offer">${pic(o.img,'🎁')}<h3>${esc(o.t)}</h3>${esc(o.d)}<br><small>${o.till?'Valid till '+esc(o.till):''}</small></div>`;
+const show=h=>{$('body').innerHTML=h;if(!box.open)box.showModal()};
+function render(){
+  $('logo').src=D.logo||"data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#ffb000"/><text x="50" y="66" font-size="46" font-weight="900" text-anchor="middle" fill="#8a1538">BB</text></svg>');
+  const o=live();$('offerSec').hidden=!o.length;$('offers').innerHTML=o.map(offerCard).join('');
+  const q=$('search').value.toLowerCase();
+  $('products').innerHTML=D.products.map((p,i)=>!p.n.toLowerCase().includes(q)?'':`<div class="card">${pic(p.img,p.e||'🛍️')}<h3>${esc(p.n)}</h3>
+  <div>MRP <s>₹${p.mrp}</s> <span class="off">${off(p)}% off</span></div><div class="price">₹${p.price}</div>
+  <button onclick="add(${i},1)">Add to cart</button> <label><input type="checkbox" ${picked.has(i)?'checked':''} onchange="pickItem(${i},this)"> Compare</label></div>`).join('');
+  $('count').textContent=Object.values(cart).reduce((a,b)=>a+b,0);
+}
+function add(i,n){const k=D.products[i].n;cart[k]=(cart[k]||0)+n;if(cart[k]<1)delete cart[k];save('cart',cart);render()}
+function pickItem(i,c){if(c.checked&&picked.size>=3){c.checked=false;return alert('Compare up to 3 items')}c.checked?picked.add(i):picked.delete(i)}
+function compare(){
+  if(picked.size<2)return show('<p>Tick “Compare” on 2 or 3 items first.</p>');
+  const l=[...picked].map(i=>D.products[i]);
+  const row=(h,f)=>`<tr><th>${h}</th>${l.map(p=>`<td>${f(p)}</td>`).join('')}</tr>`;
+  show(`<h2>Compare items</h2><div class="scroll"><table>${row('Item',p=>esc(p.n))}${row('MRP',p=>'₹'+p.mrp)}${row('Discount',p=>off(p)+'%')}${row('Sale price',p=>'₹'+p.price)}${row('You save',p=>'₹'+(p.mrp-p.price))}</table></div>`);
+}
+function openProfile(msg=''){
+  const u=me||{name:'',mobile:'',address:''};
+  show(`<h2>My profile</h2><p>${msg}</p><input id="un" placeholder="Name" value="${esc(u.name)}"><input id="um" placeholder="10-digit mobile number" inputmode="numeric" maxlength="10" value="${esc(u.mobile)}"><textarea id="ua" placeholder="Delivery address">${esc(u.address)}</textarea><small>Your details are used to process your orders.</small><br><button onclick="saveProfile()">Save profile</button>`);
+}
+function saveProfile(){
+  const u={name:$('un').value.trim(),mobile:$('um').value.trim(),address:$('ua').value.trim()};
+  if(!u.name||!u.address||!/^[6-9]\d{9}$/.test(u.mobile))return alert('Enter your name, address and a valid 10-digit mobile number');
+  me=u;users=users.filter(x=>x.mobile!==u.mobile).concat(u);save('me',me);save('users',users);
+  if(SHEET_URL)fetch(SHEET_URL,{method:'POST',mode:'no-cors',body:JSON.stringify(u)}).catch(()=>{});
+  show('<p>Profile saved.</p>');
+}
+const items=()=>D.products.map((p,i)=>({p,i,q:cart[p.n]})).filter(x=>x.q);
+function km(a,b){const r=Math.PI/180,h=Math.sin((b[0]-a[0])*r/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin((b[1]-a[1])*r/2)**2;return 12742*Math.asin(Math.sqrt(h))}
+function openCart(){
+  const l=items();if(!l.length)return show('<p>Your cart is empty. Add items to place an order.</p>');
+  const total=l.reduce((s,x)=>s+x.q*x.p.price,0),saved=l.reduce((s,x)=>s+x.q*(x.p.mrp-x.p.price),0);
+  const d=loc&&SHOP?km(SHOP,loc):null;
+  show(`<h2>Your cart</h2><div class="scroll"><table><tr><th>Item</th><th>Qty</th><th>Amount</th></tr>${l.map(x=>`<tr><td>${esc(x.p.n)}</td><td><button onclick="add(${x.i},-1);openCart()">−</button> ${x.q} <button onclick="add(${x.i},1);openCart()">+</button></td><td>₹${x.q*x.p.price}</td></tr>`).join('')}</table></div>
+  <h3>Total ₹${total} <span class="off">You save ₹${saved}</span></h3>
+  <button onclick="locate()">📍 Share my location</button> <span>${loc?'Location added':''}</span>
+  <p>${d===null?'Delivery is free up to 10 km. The shop will confirm your distance.':d<=10?`About ${d.toFixed(1)} km away: free delivery`:`About ${d.toFixed(1)} km away: delivery charge will be confirmed on WhatsApp`}</p>
+  <button onclick="order()">Place order on WhatsApp</button>`);
+}
+function locate(){if(!navigator.geolocation)return alert('Location is not available. Your address will be used.');navigator.geolocation.getCurrentPosition(p=>{loc=[p.coords.latitude,p.coords.longitude];openCart()},()=>alert('Could not get location. Your address will be used.'))}
+function order(){
+  if(!me)return openProfile('Create your profile to place the order.');
+  const l=items(),t=`New order, Bachat Bazar\n${l.map(x=>`${x.p.n} x ${x.q} = ₹${x.q*x.p.price}`).join('\n')}\nTotal: ₹${l.reduce((s,x)=>s+x.q*x.p.price,0)}\n\n${me.name}\n${me.mobile}\n${me.address}${loc?`\nhttps://maps.google.com/?q=${loc}`:''}`;
+  window.open('https://wa.me/917073222340?text='+encodeURIComponent(t),'_blank');
+}
+function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
+function csv(){const c=v=>'"'+String(v).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';download('customers.csv','\ufeff'+[['Name','Mobile','Address'],...users.map(u=>[u.name,u.mobile,u.address])].map(r=>r.map(c).join()).join('\n'),'text/csv')}
+function openOwner(){if(prompt('Owner PIN')===PIN)owner()}
+function owner(){
+  const inp=(l,i,k,type='text')=>`<td><input type="${type}" style="min-width:90px" value="${esc(D[l][i][k])}" onchange="edit('${l}',${i},'${k}',this)"></td>`;
+  const tail=(l,i)=>`<td><input type="file" accept="image/*" onchange="photo(this,u=>D.${l}[${i}].img=u)"></td><td><button onclick="D.${l}.splice(${i},1);render();owner()">Delete</button></td>`;
+  show(`<h2>Owner panel</h2><h3>Special offers</h3><div class="scroll"><table><tr><th>Title</th><th>Details</th><th>Valid till</th><th>Image</th></tr>${D.offers.map((o,i)=>`<tr>${inp('offers',i,'t')}${inp('offers',i,'d')}${inp('offers',i,'till','date')}${tail('offers',i)}</tr>`).join('')}</table></div><button onclick="D.offers.unshift({t:'New offer',d:'',till:'',img:''});render();owner()">Add offer</button>
+  <h3>Items</h3><div class="scroll"><table><tr><th>Name</th><th>MRP ₹</th><th>Sale ₹</th><th>Image</th></tr>${D.products.map((p,i)=>`<tr>${inp('products',i,'n')}${inp('products',i,'mrp','number')}${inp('products',i,'price','number')}${tail('products',i)}</tr>`).join('')}</table></div><button onclick="D.products.push({n:'New item',e:'🛍️',mrp:0,price:0,img:''});render();owner()">Add item</button>
+  <h3>Shop logo</h3><input type="file" accept="image/*" onchange="photo(this,u=>D.logo=u)">
+  <p><button onclick="publish()">⬇️ Download updated website</button></p>
+  <h3>Customers</h3><div class="scroll"><table><tr><th>Name</th><th>Mobile</th><th>Address</th></tr>${users.map(u=>`<tr><td>${esc(u.name)}</td><td>${esc(u.mobile)}</td><td>${esc(u.address)}</td></tr>`).join('')}</table></div><button onclick="csv()">Download spreadsheet (CSV)</button>`);
+}
+function edit(l,i,k,el){D[l][i][k]=el.type==='number'?+el.value:el.value;render()}
+function photo(el,set){const f=el.files[0];if(!f)return;const im=new Image();im.onload=()=>{const s=Math.min(1,500/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);set(c.toDataURL('image/jpeg',.8));render()};im.src=URL.createObjectURL(f)}
+function publish(){const j=JSON.stringify(D).replace(/</g,'\\u003c');download('index.html',SOURCE.replace(/(<script type="application\/json" id="data">)[\s\S]*?(<\/script>)/,(m,a,b)=>a+j+b),'text/html')}
+render();
+if(live().length)show('<h2>Offers for you</h2><div class="grid">'+live().map(offerCard).join('')+'</div>');
+</script></body></html>
